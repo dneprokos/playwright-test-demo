@@ -28,6 +28,7 @@
   ],
   "exclude": [
     "node_modules", // Exclude dependency files
-    "dist" // Exclude build output directory
+    "dist", // Exclude build output directory
+    "world" // Standalone Vite app with its own tsconfig
   ]
 }
