@@ -11,6 +11,7 @@ module.exports = [
       "**/allure-report/**",
       "**/playwright-report/**",
       "eslint.config.js",
+      "world/**",
     ],
   },
   js.configs.recommended,

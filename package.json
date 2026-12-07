@@ -12,7 +12,10 @@
     "download:chromium": "npx playwright install chromium",
     "download:firefox": "npx playwright install firefox",
     "download:webkit": "npx playwright install webkit",
-    "version": "npx @playwright/test --version"
+    "version": "npx @playwright/test --version",
+    "world:install": "npm --prefix world install",
+    "world:dev": "npm --prefix world run dev",
+    "world:build": "npm --prefix world run build"
   },
   "repository": {
     "type": "git",
