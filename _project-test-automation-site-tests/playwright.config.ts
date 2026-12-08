@@ -2,7 +2,7 @@ import type { PlaywrightTestConfig } from '@playwright/test';
 import { Config } from './config';
 
 const config: PlaywrightTestConfig = {
-    testMatch: 'tests/*tests.ts',
+    testMatch: 'tests/**/*tests.ts',
     timeout: Config.MAX_TEST_RUNTIME,
     retries: Config.RETRY_FAILED,
     workers: Config.WORKERS,

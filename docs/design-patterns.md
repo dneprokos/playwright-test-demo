@@ -56,6 +56,7 @@ Not every "pattern" comes from the same source. Each pattern below is tagged wit
 | 23 | Command (route actions) | GoF — Behavioral | GoF (1994) |
 | 24 | Strategy (login methods) | GoF — Behavioral | GoF (1994) |
 | 25 | Composite (`verifyLoaded()`) | GoF — Structural | GoF (1994) |
+| 26 | Object Pool (tab pool) | Creational (GoF-era, not in the GoF book) | Kircher & Jain, *POSA3: Patterns for Resource Management* (2004) |
 
 ---
 
@@ -486,11 +487,32 @@ Used in `tests/table-page-tests.ts` (`beforeEach`), `tests/home-page.tests.ts`, 
 
 ---
 
+## 26. Object Pool (pool of browser tabs)
+
+**Category:** Creational. Not one of the 23 GoF patterns. **Origin:** Kircher & Jain, *Pattern-Oriented Software Architecture Vol. 3: Patterns for Resource Management* (2004), where it is called *Pooling*. Database connection pools are the best-known example. Intent: "keep a bounded set of expensive, reusable objects; hand each one to a single borrower at a time and take it back when they are done".
+
+**Pool vs Singleton/cache (section 21):** `SqlConnectionPool` and `AuthTokenCache` give the *same* object to every caller. An Object Pool gives an object to **one borrower at a time** and caps how many exist. Use it when the object cannot be shared while in use (a tab, a test account, a device).
+
+- Generic pool: `framework/pools/object-pool.ts`, `ObjectPool<T>`
+  - `acquire()`: reuses an idle object. While under `maxSize` it creates a new one; otherwise it waits in FIFO order.
+  - `release()`: runs the `reset` hook. If the reset fails, the object is destroyed and its slot freed, so the next borrower never gets a broken object.
+  - `use(fn)`: acquire, run and always release (the safe form).
+  - `drain()`: destroys every object (call it at teardown). `stats()` reports `created`, `inUse`, `idle`, `waiting` and `peakInUse`.
+- Concrete pool: `framework/pools/page-pool.ts`, `createPagePool(context, maxSize)`. Its objects are tabs in one `BrowserContext`. Reset navigates to `about:blank`. A tab the borrower closed fails its reset and is replaced.
+- Demo: `_project-herokuapp-components-tests/tests/design_patterns/posa/object-pool.browser-tabs.tests.ts`
+  - *Behaviour tests* (no browser): reuse, reset, FIFO waiting, `use()` releasing after a throw, a failed reset destroying the object, and `drain()`.
+  - *Smoke check*: about 40 example pages start at once through `Promise.all`, and the pool lets only 3 tabs run. Asserts: every page answers 2xx/3xx, `created <= 3`, `peakInUse == 3`, and no tabs are left open after `drain()`.
+
+**Where it fits in Playwright, and where it doesn't:**
+- Playwright already pools **browsers** per worker. Tests in a worker run **one after another**, so a per-worker pool never sees contention between tests. The pattern pays off for concurrency **inside one test** (link and smoke checks, crawling, bulk API checks with a concurrency cap).
+- **Test-account pool** (the classic test-automation use): this would let parallel tests that change user state each borrow their own account. Across workers it needs coordination between processes (a lock file or a lease service), because each worker has its own memory. A simpler option that needs no coordination is one account per worker, using `testInfo.parallelIndex`.
+- Pooled tabs share cookies and storage through the context, so the tab pool suits read-only checks, not tests that sign in as different users.
+
 ## Distribution by category
 
 | Category | Patterns |
 |---|---|
-| GoF | Builder, Factory Method, Abstract Factory, Singleton, Prototype (Creational); Facade, Decorator, Composite, Adapter-like wrapper (Structural); Command, Strategy (Behavioral) |
+| GoF | Builder, Factory Method, Abstract Factory, Singleton, Prototype (Creational; plus Object Pool from POSA3); Facade, Decorator, Composite, Adapter-like wrapper (Structural); Command, Strategy (Behavioral) |
 | PoEAA | Layer Supertype, DTO, Registry, Gateway (API objects, SQL wrapper), Value Object |
 | DDD | Value Object |
 | xUnit Test Patterns | Fixtures (fresh/shared/suite), Test Double, Generated Value, Test Data Builder |
@@ -499,18 +521,50 @@ Used in `tests/table-page-tests.ts` (`beforeEach`), `tests/home-page.tests.ts`, 
 | Idioms / Principles | Dependency Injection, Fluent Interface, Fail Fast, Twelve-Factor config, Arrange-Act-Assert, Lazy getters |
 
 **Takeaway:** the codebase is mainly built on **test-automation patterns** (POM + fragments) and **Playwright fixtures** for wiring. GoF patterns are used where they solve a concrete problem, and all three families are represented:
-- Creational: Builder, Factory Method, Abstract Factory, Singleton, Prototype
+- Creational: Builder, Factory Method, Abstract Factory, Singleton, Prototype, Object Pool
 - Structural: Facade, Decorator, Composite
 - Behavioral: Command, Strategy
 
 Patterns from the GoF catalog and the *Design Patterns in Test Automation* talk that were considered and **deliberately not added**, because Playwright already covers them:
-- **Object Pool:** Playwright reuses browsers per worker; worker-scoped fixtures pool anything else (`SqlConnectionPool`, `AuthTokenCache`).
 - **Lazy Initialization:** fixtures are created only when a test requests them; `MoviesApiClient` creates its context lazily.
 - **Iterator:** native TS iterators/generators and `locator.all()`.
 - **Proxy:** token caching is already handled by `AuthTokenCache` (section 21.3).
 - **State:** no page in the suite changes behaviour based on internal state.
 
 ---
+
+## Demo tests by pattern (`tests/design_patterns/`)
+
+Each pattern from the presentation has its own test file, so a pattern can be found and run by name. Most are **copies** of existing tests; the originals stay where they are. A copy lives in the project whose fixtures, base URL and config it needs, and every project uses the same category folders:
+
+```
+tests/design_patterns/
+  gof/creational/   gof/structural/   gof/behavioral/
+  test-automation/  principles/       posa/
+```
+
+File names follow `<pattern>.<subject>.tests.ts`, and every `describe` title starts with `[Pattern]`. For example, `--grep "\[Builder\]"` runs one pattern.
+
+| Pattern | Category | Demo test | Copied from |
+|---|---|---|---|
+| Page Object | Test Automation | `_project-herokuapp-components-tests/tests/design_patterns/test-automation/page-object.login-page.tests.ts` | `tests/login-page.tests.ts` |
+| Page Fragment | Test Automation | `_project-test-automation-site-tests/tests/design_patterns/test-automation/page-fragment.table-page.tests.ts` | `tests/table-page-tests.ts` |
+| API Object | Test Automation | `_project-rest-api-tests/tests/design_patterns/test-automation/api-object.booking-requests.tests.ts` | `tests/rest-api-example.tests.ts` (checks the booking's shape, not live values) |
+| Dependency Injection | Principles | `_project-test-automation-site-tests/tests/design_patterns/principles/dependency-injection.fixtures.tests.ts` | `tests/home-page.tests.ts` |
+| Builder | GoF Creational | `_project-herokuapp-components-tests/tests/design_patterns/gof/creational/builder.petstore-user.tests.ts` | `tests/api_examples/create-user-in-petstore-api.tests.ts` |
+| Factory Method | GoF Creational | `_project-herokuapp-components-tests/tests/design_patterns/gof/creational/factory-method.movies-api-role-clients.tests.ts` | `tests/api_examples/genres-api-tests.ts` |
+| Abstract Factory | GoF Creational | `_project-herokuapp-components-tests/tests/design_patterns/gof/creational/abstract-factory.movies-api-backends.tests.ts` | `tests/api_examples/genres-api-tests.ts` |
+| Singleton | GoF Creational | `_project-herokuapp-components-tests/tests/design_patterns/gof/creational/singleton.app-config.tests.ts` | new (no original test) |
+| Prototype | GoF Creational | `_project-herokuapp-components-tests/tests/design_patterns/gof/creational/prototype.ninja-pizza-product.tests.ts` | `tests/request_intercept/ninja-pizza-intercept.tests.ts` |
+| Decorator | GoF Structural | `_project-herokuapp-components-tests/tests/design_patterns/gof/structural/decorator.step-reporting.tests.ts` | `tests/login-page.tests.ts` |
+| Composite | GoF Structural | `_project-test-automation-site-tests/tests/design_patterns/gof/structural/composite.verify-loaded.tests.ts` | setup of `tests/table-page-tests.ts` |
+| Command | GoF Behavioral | `_project-herokuapp-components-tests/tests/design_patterns/gof/behavioral/command.route-actions.tests.ts` | `tests/request_intercept/ninja-pizza-intercept.tests.ts` |
+| Strategy | GoF Behavioral | `_project-test-automation-site-tests/tests/design_patterns/gof/behavioral/strategy.login-methods.tests.ts` | `tests/home-page.tests.ts` |
+| Object Pool | POSA3 | `_project-herokuapp-components-tests/tests/design_patterns/posa/object-pool.browser-tabs.tests.ts` | new (section 26) |
+
+Configuration notes:
+- The test-automation-site and REST API configs use `testMatch: 'tests/**/*tests.ts'`, so subfolders are picked up. (It was `tests/*tests.ts`; there were no subfolders before.)
+- In the herokuapp config, the Prototype and Command copies are in `EXTERNAL_SITES_TESTS`, so they stay out of CI like the ninja-pizza original. The Factory Method and Abstract Factory copies are in `MOVIES_API_TESTS`, so the "Movies API - stub backend" project runs them as well.
 
 ## Observations and suggestions
 
