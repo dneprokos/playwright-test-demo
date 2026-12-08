@@ -1,5 +1,5 @@
-import { test } from "../fixture-extention";
-import PageDataConstants from "../pages/pages-constants";
+import { test } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 test.describe.parallel('Context menu page tests - Verify page logic', async () => {
     test.beforeEach(async ({ mainPage, baseURL }) => {

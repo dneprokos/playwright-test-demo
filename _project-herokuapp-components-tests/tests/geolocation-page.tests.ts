@@ -1,6 +1,6 @@
 import IGeoLocation from "@framework/models/geolocation-model";
-import { test, expect } from "../fixture-extention";
-import PageDataConstants from "../pages/pages-constants";
+import { test, expect } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 test.describe.parallel('Geolocation page tests - Verify page logic', async () => {
     test.beforeEach(async ({ mainPage, baseURL }) => {

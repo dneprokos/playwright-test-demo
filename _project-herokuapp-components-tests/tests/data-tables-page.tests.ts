@@ -1,7 +1,7 @@
-import { test, expect } from "../fixture-extention";
-import { TableHeaderNames } from "../pages/data-tables-page/fragements/example-one-table-fragment";
-import ExampleOneTableModel from "../pages/data-tables-page/models/example-one-table-model";
-import PageDataConstants from "../pages/pages-constants";
+import { test, expect } from "@herokuapp/fixture-extention";
+import { TableHeaderNames } from "@herokuapp/pages/data-tables-page/fragements/example-one-table-fragment";
+import ExampleOneTableModel from "@herokuapp/pages/data-tables-page/models/example-one-table-model";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 test.describe.parallel('Sortable tables page tests - Verify page logic', async () => {
     test.beforeEach(async ({ mainPage, baseURL }) => {

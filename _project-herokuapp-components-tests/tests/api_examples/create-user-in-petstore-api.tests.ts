@@ -1,4 +1,4 @@
-import { test, expect } from "../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { PetstoreUserBuilder } from "@api/builders/petstore-user-builder";
 
 test.describe.parallel('PET STORE - User', async () => {

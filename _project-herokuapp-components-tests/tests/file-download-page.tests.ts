@@ -1,5 +1,5 @@
-import { test, expect } from "../fixture-extention";
-import PageDataConstants from "../pages/pages-constants";
+import { test, expect } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 import * as path from 'path';
 import * as fs from 'fs';
 

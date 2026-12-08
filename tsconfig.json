@@ -19,6 +19,7 @@
       "@sql/*":["services-sql/*"],
       "@api/*":["services-rest-api/*"],
       "@organic-shop/*": ["_project-organic-shop-site-tests/*"],
+      "@herokuapp/*": ["_project-herokuapp-components-tests/*"],
       "@rest-tests/*": ["_project-rest-api-tests/*"],
       "@test_automation-project/*": ["_project-test-automation-site-tests/*"]
     }

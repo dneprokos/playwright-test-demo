@@ -5,8 +5,8 @@
  * The test never touches a locator: LoginPage hides them behind intention-revealing methods.
  * Page Object: `pages/login-page/login-page.ts`.
  */
-import { test } from "../../../fixture-extention";
-import PageDataConstants from "../../../pages/pages-constants";
+import { test } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 test.describe.parallel("[Page Object] Form-authentication page", () => {
   test.beforeEach(async ({ mainPage, baseURL }) => {
