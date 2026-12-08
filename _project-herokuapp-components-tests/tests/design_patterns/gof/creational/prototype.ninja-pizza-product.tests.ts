@@ -9,7 +9,7 @@
  *
  * Third-party site: runs only in the "External sites tests" project.
  */
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { FulfillJson, intercept } from "@framework/network/route-actions";
 import {
   NINJA_PIZZA_PRODUCTS_ROUTE,

@@ -1,8 +1,8 @@
-import { test, expect } from "../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { ObjectPool, PoolFactory } from "@framework/pools/object-pool";
 import { createIsolatedTabPool, createPagePool } from "@framework/pools/page-pool";
 import PageData from "@framework/page-base/page-data";
-import PageDataConstants from "../../../pages/pages-constants";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 function deferred<T>() {
     let resolve!: (value: T) => void;

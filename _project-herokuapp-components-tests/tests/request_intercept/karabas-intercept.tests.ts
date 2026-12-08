@@ -1,4 +1,4 @@
-import { test } from '../../fixture-extention';
+import { test } from '@herokuapp/fixture-extention';
 
 test.describe.parallel('Karabas requests intercepts', async () => {
     test(`Main page json intercept`, async ({ page }) => {

@@ -1,5 +1,5 @@
-import { test, expect } from "../fixture-extention";
-import PageDataConstants from "../pages/pages-constants";
+import { test, expect } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 const path = require('path');
 
 test.describe.parallel('File Upload page tests - Verify page logic', async () => {

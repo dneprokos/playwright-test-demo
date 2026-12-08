@@ -7,7 +7,7 @@
 import { createServer, Server } from "node:http";
 import { once } from "node:events";
 import { AddressInfo } from "node:net";
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { LogAndContinue, intercept } from "@framework/network/route-actions";
 
 test.use({ headless: true, launchOptions: { slowMo: 0 } });

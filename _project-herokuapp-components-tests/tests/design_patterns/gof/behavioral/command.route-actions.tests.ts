@@ -11,7 +11,7 @@
  * Third-party site: runs only in the "External sites tests" project.
  */
 import { Page } from "@playwright/test";
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { AbortRequest, FulfillJson, intercept, LogAndContinue } from "@framework/network/route-actions";
 import {
   NINJA_PIZZA_MENU_SECTIONS,

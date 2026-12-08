@@ -7,7 +7,7 @@
  * deleted afterwards by the `createdUsers` fixture.
  * Builder: `services-rest-api/builders/petstore-user-builder.ts` (base: `framework/builders/base-builder.ts`).
  */
-import { test as base, expect } from "../../../../fixture-extention";
+import { test as base, expect } from "@herokuapp/fixture-extention";
 import { PetstoreUserBuilder, uniqueUsername } from "@api/builders/petstore-user-builder";
 
 const PETSTORE_USER_URL = "https://petstore.swagger.io/v2/user";

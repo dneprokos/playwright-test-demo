@@ -1,5 +1,5 @@
 /** Local Builder checks; the Petstore integration example remains in builder.petstore-user.tests.ts. */
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { PetstoreUserBuilder } from "@api/builders/petstore-user-builder";
 
 test.describe("[Builder] Independent payloads", () => {

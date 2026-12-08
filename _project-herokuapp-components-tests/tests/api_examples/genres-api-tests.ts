@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixture-extention';
+import { test, expect } from '@herokuapp/fixture-extention';
 
 test.describe.parallel('MOVIES API - Genres', () => {
     test.beforeEach(async ({ moviesApiFactory }) => {

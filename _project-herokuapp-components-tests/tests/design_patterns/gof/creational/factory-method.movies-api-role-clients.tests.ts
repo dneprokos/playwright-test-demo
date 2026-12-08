@@ -12,7 +12,7 @@
  *
  * Needs the Movies service, or runs against the stub in the "Movies API - stub backend" project.
  */
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 
 /** Too short for the API's `name` rule (min 3), so even an admin request never creates data. */
 const INVALID_GENRE = { name: "x" };

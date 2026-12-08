@@ -1,4 +1,4 @@
-import { test, expect } from "../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 
 test.describe.parallel('GET Countries REST API test examples', async () => {
     test('GET Country by name - Should be returned', async ({ request }) => {

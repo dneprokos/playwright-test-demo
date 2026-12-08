@@ -1,5 +1,5 @@
-import { test } from "../fixture-extention";
-import PageDataConstants from "../pages/pages-constants";
+import { test } from "@herokuapp/fixture-extention";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 const { wrap } = require("agentql");
 const { chromium } = require("playwright");
 

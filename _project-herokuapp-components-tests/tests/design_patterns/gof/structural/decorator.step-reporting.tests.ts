@@ -12,9 +12,9 @@
  * `reportedSteps` records the titles handed to Playwright, so the report content is asserted.
  */
 import { test as playwrightTest } from "@playwright/test";
-import { test as base, expect } from "../../../../fixture-extention";
+import { test as base, expect } from "@herokuapp/fixture-extention";
 import { step } from "@framework/decorators/step-decorator";
-import PageDataConstants from "../../../../pages/pages-constants";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 /** Spy on the `test.step` that `@step` calls; it still delegates, so the real report is unchanged. */
 const test = base.extend<{ reportedSteps: string[] }>({

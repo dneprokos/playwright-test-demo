@@ -9,9 +9,9 @@
  */
 import * as path from "path";
 import Joi from "joi";
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 import { loadConfig } from "@framework/configuration/app-config";
-import { Config } from "../../../../config";
+import { Config } from "@herokuapp/config";
 
 const PROJECT_ENV = path.resolve(__dirname, "../../../../.env");
 

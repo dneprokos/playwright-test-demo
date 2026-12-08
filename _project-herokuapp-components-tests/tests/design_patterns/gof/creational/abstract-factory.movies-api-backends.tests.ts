@@ -13,7 +13,7 @@
  *   - "Family contract" checks behaviour through whichever backend the project selected.
  *     On the stub it proves framework wiring; only the real backend proves backend correctness.
  */
-import { test, expect } from "../../../../fixture-extention";
+import { test, expect } from "@herokuapp/fixture-extention";
 
 test.describe("[Abstract Factory] Stub wiring (stub backend only)", () => {
   test.beforeEach(({ moviesBackend }) => {

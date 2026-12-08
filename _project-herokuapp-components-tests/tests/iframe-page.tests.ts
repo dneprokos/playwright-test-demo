@@ -1,7 +1,7 @@
-import { test, expect } from "../fixture-extention";
-import IFramePage from "../pages/frames-page/sub-pages/iframe-page";
-import NestedFramesPage from "../pages/frames-page/sub-pages/nested-frames-page";
-import PageDataConstants from "../pages/pages-constants";
+import { test, expect } from "@herokuapp/fixture-extention";
+import IFramePage from "@herokuapp/pages/frames-page/sub-pages/iframe-page";
+import NestedFramesPage from "@herokuapp/pages/frames-page/sub-pages/nested-frames-page";
+import PageDataConstants from "@herokuapp/pages/pages-constants";
 
 test.describe.parallel('Frames page tests - Verify page logic', async () => {
     test.beforeEach(async ({ mainPage, baseURL }) => {
