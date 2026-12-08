@@ -20,7 +20,7 @@ export type MoviesBackend = "real" | "stub";
  */
 export interface MoviesApiFactory {
     readonly backend: MoviesBackend;
-    /** Whether tests can run against this backend (real service may be down; stub is always up). */
+    /** Whether tests can run against this backend (both factories ping a protected route). */
     isAvailable(): Promise<boolean>;
     createAnonymousClient(): MoviesApiClient;
     createRegularUserClient(): MoviesApiClient;
@@ -81,17 +81,20 @@ export class StubMoviesApiFactory implements MoviesApiFactory {
             {
                 username: getEnv(EnvironmentParameters.moviesApiRegularUsername),
                 password: getEnv(EnvironmentParameters.moviesApiRegularPassword),
+                role: "member",
             },
             {
                 username: getEnv(EnvironmentParameters.moviesApiAdminUsername),
                 password: getEnv(EnvironmentParameters.moviesApiAdminPassword),
+                role: "admin",
             },
         ]);
         return new StubMoviesApiFactory(server);
     }
 
-    async isAvailable(): Promise<boolean> {
-        return true;
+    /** Pings the owned stub with the same health check as the real service, so a broken stub is visible. */
+    isAvailable(): Promise<boolean> {
+        return MoviesApiClient.isServiceAvailable(this.server.baseUrl);
     }
 
     createAnonymousClient(): MoviesApiClient {

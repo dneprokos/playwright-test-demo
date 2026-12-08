@@ -4,7 +4,8 @@
  * `config.ts` / `playwright.config.ts`, but no test of its own.
  *
  * `loadConfig()` validates once (fail fast), returns a frozen object, and returns the SAME
- * instance for every later call with the same `.env` file. Scope: one instance per worker process.
+ * instance for every later call with the same `.env` file and a compatible schema; a differing
+ * schema throws. Scope: one instance per worker process.
  */
 import * as path from "path";
 import Joi from "joi";
@@ -21,6 +22,16 @@ test.describe("[Singleton] Validated configuration", () => {
 
     //Assert
     expect(again).toBe(Config);
+  });
+
+  test("Same .env file with a different rule - Should throw instead of returning the cached instance", async () => {
+    //Assert
+    expect(() => loadConfig(PROJECT_ENV, { BASE_URL: Joi.number().required() })).toThrow(/different schema for "BASE_URL"/);
+  });
+
+  test("Same .env file with an extra key - Should throw because that key was never validated", async () => {
+    //Assert
+    expect(() => loadConfig(PROJECT_ENV, { NOT_VALIDATED: Joi.string().required() })).toThrow(/different schema for "NOT_VALIDATED"/);
   });
 
   test("Instance is frozen - Should not be changed by a test", async () => {

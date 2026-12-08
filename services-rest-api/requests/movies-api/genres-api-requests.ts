@@ -24,4 +24,9 @@ export class GenresApiRequests {
         expect(response.status()).toBe(200);
         return (await response.json()) as GenreApiModel;
     }
+
+    /** Raw response for `POST /genres` (admin only) — use for permission and validation scenarios. */
+    async createGenreResponse(genre: { name: string }): Promise<APIResponse> {
+        return await this.context.post(this.resourceUrl, { data: genre });
+    }
 }

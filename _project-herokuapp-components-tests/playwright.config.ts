@@ -8,6 +8,7 @@ const EXTERNAL_SITES_TESTS = [
   // design-pattern copies of the ninja-pizza tests
   /prototype\.ninja-pizza-product\.tests\.ts$/,
   /command\.route-actions\.tests\.ts$/,
+  /builder\.petstore-user\.tests\.ts$/,
 ];
 
 // Movies API tests that the stub-backend project runs (the original + its design-pattern copies)
@@ -83,6 +84,7 @@ const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
   projects: [
     {
       name: "Local Chrome tests",
+      testIgnore: EXTERNAL_SITES_TESTS,
       use: {
         browserName: "chromium",
         channel: "chrome",
@@ -91,6 +93,7 @@ const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
     },
     {
       name: "Local Chrome in New York tests",
+      testIgnore: EXTERNAL_SITES_TESTS,
       use: {
         browserName: "chromium",
         channel: "chrome",

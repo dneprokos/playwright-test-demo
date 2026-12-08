@@ -8,7 +8,10 @@ export type StepOptions = {
 type AsyncMethod<This, Args extends unknown[], Return> = (this: This, ...args: Args) => Promise<Return>;
 
 /**
- * GoF Decorator (TC39 / TypeScript 5 method decorator form).
+ * Method wrapper using TC39 / TypeScript 5 decorators, related to but not the GoF Decorator.
+ * Shared intent: add behaviour without editing the wrapped code. Different mechanism: GoF wraps an
+ * object at runtime behind the same interface (stackable per instance); `@step` replaces a method
+ * once at class definition, so every instance of the class gets the same wrapper.
  *
  * Wraps an async method in `test.step()` so it shows up as a named step in the
  * Playwright / Allure report, without changing the method body.
