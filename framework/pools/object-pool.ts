@@ -1,5 +1,5 @@
 /**
- * GoF-era Object Pool (Creational; popularised by Kircher & Jain, POSA3, 2004):
+ * Object Pool (Creational; Kircher & Jain, POSA3, 2004; outside the GoF catalog):
  * keeps a bounded set of expensive, reusable objects and hands them out one borrower at a time.
  *
  * - `acquire()` returns an idle object, creates a new one while under `maxSize`,
@@ -7,7 +7,8 @@
  * - `release()` resets the object (optional `reset` hook) and gives it to the next waiter,
  *   or puts it back on the idle list. An object whose reset fails is destroyed, not reused.
  * - `use(fn)` is the safe form: acquire, run, always release.
- * - `drain()` destroys every object; call it from fixture teardown.
+ * - `drain()` rejects queued borrowers, destroys idle objects and resolves only after every
+ *   borrowed object has been returned and destroyed, so nothing outlives the pool.
  *
  * Scope in Playwright: a pool lives in one worker process. Tests in a worker run one after
  * another, so a pool only pays off for concurrency *inside* a test (e.g. `Promise.all`).
@@ -22,7 +23,7 @@ export interface PoolFactory<T> {
 export interface PoolStats {
     /** Objects created so far (including destroyed ones). */
     created: number;
-    /** Objects currently borrowed. */
+    /** Objects currently borrowed, including those being reset. */
     inUse: number;
     /** Objects waiting on the idle list. */
     idle: number;
@@ -35,11 +36,13 @@ export interface PoolStats {
 export class ObjectPool<T> {
     private readonly idle: T[] = [];
     private readonly inUse = new Set<T>();
-    private readonly waiters: Array<(item: T) => void> = [];
+    private readonly releasing = new Set<T>();
+    private readonly waiters: Array<{ resolve: (item: T) => void; reject: (error: unknown) => void }> = [];
     private pending = 0; // objects being created right now, counted against maxSize
     private created = 0;
     private peakInUse = 0;
     private drained = false;
+    private readonly settledListeners: Array<() => void> = [];
 
     constructor(
         private readonly factory: PoolFactory<T>,
@@ -53,45 +56,35 @@ export class ObjectPool<T> {
     async acquire(): Promise<T> {
         if (this.drained) throw new Error("ObjectPool has been drained");
 
-        const reused = this.idle.pop();
-        if (reused !== undefined) return this.lend(reused);
-
-        if (this.inUse.size + this.pending < this.maxSize) {
-            this.pending++;
-            try {
-                const item = await this.factory.create();
-                this.created++;
-                return this.lend(item);
-            } finally {
-                this.pending--;
-            }
-        }
-
-        return new Promise<T>((resolve) => this.waiters.push(resolve));
+        return new Promise<T>((resolve, reject) => {
+            this.waiters.push({ resolve, reject });
+            this.serveWaiters();
+        });
     }
 
     async release(item: T): Promise<void> {
-        if (!this.inUse.has(item)) throw new Error("ObjectPool.release: object was not borrowed from this pool");
-        this.inUse.delete(item);
+        if (!this.inUse.has(item) || this.releasing.has(item)) {
+            throw new Error("ObjectPool.release: object was not borrowed from this pool or is already being released");
+        }
+        // Keep the slot occupied throughout reset/destruction, including asynchronous hooks.
+        this.releasing.add(item);
 
         try {
-            await this.factory.reset?.(item);
-        } catch {
-            // a broken object must not reach the next borrower; free the slot instead
-            await this.factory.destroy?.(item);
-            this.created--;
-            this.wakeWaiterWithNewObject();
-            return;
+            let reusable = !this.drained;
+            if (reusable) {
+                try {
+                    await this.factory.reset?.(item);
+                } catch {
+                    reusable = false;
+                }
+            }
+            if (!reusable || this.drained) await this.factory.destroy?.(item);
+            else this.idle.push(item);
+        } finally {
+            this.releasing.delete(item);
+            this.inUse.delete(item);
+            this.serveWaiters();
         }
-
-        if (this.drained) {
-            await this.factory.destroy?.(item);
-            return;
-        }
-
-        const next = this.waiters.shift();
-        if (next) next(this.lend(item));
-        else this.idle.push(item);
     }
 
     /** Acquire, run `fn`, and always release, even when `fn` throws. */
@@ -114,11 +107,29 @@ export class ObjectPool<T> {
         };
     }
 
-    /** Destroys idle objects now; borrowed ones are destroyed when they are released. */
+    /**
+     * Shuts the pool down: rejects queued borrowers, destroys idle objects, then waits until every
+     * borrowed object is released (and destroyed) and every pending creation has finished.
+     * Release your own borrowed objects before awaiting it, or it will wait for them.
+     */
     async drain(): Promise<void> {
         this.drained = true;
+        for (const waiter of this.waiters.splice(0)) {
+            waiter.reject(new Error("ObjectPool has been drained"));
+        }
         const idle = this.idle.splice(0);
-        await Promise.allSettled(idle.map((item) => this.factory.destroy?.(item)));
+        const results = await Promise.allSettled(idle.map((item) => this.factory.destroy?.(item)));
+        await new Promise<void>((resolve) => {
+            this.settledListeners.push(resolve);
+            this.notifyIfSettled();
+        });
+        const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+        if (errors.length) throw new AggregateError(errors, "ObjectPool destruction failed");
+    }
+
+    private notifyIfSettled(): void {
+        if (this.inUse.size || this.pending) return;
+        for (const listener of this.settledListeners.splice(0)) listener();
     }
 
     private lend(item: T): T {
@@ -127,18 +138,36 @@ export class ObjectPool<T> {
         return item;
     }
 
-    private wakeWaiterWithNewObject(): void {
-        const next = this.waiters.shift();
-        if (!next) return;
-        this.pending++;
-        this.factory
-            .create()
-            .then((item) => {
-                this.created++;
-                next(this.lend(item));
-            })
-            // the waiter cannot be rejected through this path; put it back so a later release serves it
-            .catch(() => this.waiters.unshift(next))
-            .finally(() => this.pending--);
+    private serveWaiters(): void {
+        if (this.drained) {
+            this.notifyIfSettled();
+            return;
+        }
+        while (this.waiters.length) {
+            if (this.idle.length) {
+                this.waiters.shift()!.resolve(this.lend(this.idle.pop()!));
+            } else if (this.inUse.size + this.pending < this.maxSize) {
+                const next = this.waiters.shift()!;
+                this.pending++;
+                void this.createForWaiter(next);
+            } else return;
+        }
+    }
+
+    private async createForWaiter(waiter: { resolve: (item: T) => void; reject: (error: unknown) => void }): Promise<void> {
+        try {
+            const item = await this.factory.create();
+            this.created++;
+            if (this.drained) {
+                await this.factory.destroy?.(item);
+                throw new Error("ObjectPool has been drained");
+            }
+            waiter.resolve(this.lend(item));
+        } catch (error) {
+            waiter.reject(error);
+        } finally {
+            this.pending--;
+            this.serveWaiters();
+        }
     }
 }

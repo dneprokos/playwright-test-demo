@@ -192,32 +192,51 @@ const CAPTURED_PIZZA: NinjaPizzaProduct = {
     ]
 };
 
+function deepFreeze<T>(value: T): T {
+    if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+        Object.values(value).forEach(deepFreeze);
+        Object.freeze(value);
+    }
+    return value;
+}
+
 /**
  * Prototype for menu products.
  *
  * `clone()` returns an independent deep copy; the `with...()` methods change
  * that copy and return it, so a test reads as "a pizza like the real one, but titled X".
+ * Registry entries (`NinjaPizzaProductPrototype.pizza`) are deep-frozen: calling `withX()`
+ * on them throws, so one test can never change the prototype another test clones.
  */
 export class NinjaPizzaProductPrototype implements Prototype<NinjaPizzaProductPrototype> {
     private constructor(private readonly product: NinjaPizzaProduct) {}
 
-    /** Prototype registry entry: a regular pizza in the Pizza category. */
-    static readonly pizza = new NinjaPizzaProductPrototype(CAPTURED_PIZZA);
+    /** Prototype registry entry: a regular pizza in the Pizza category. Read-only; clone() it first. */
+    static readonly pizza = new NinjaPizzaProductPrototype(deepFreeze(structuredClone(CAPTURED_PIZZA)));
 
     clone(): NinjaPizzaProductPrototype {
         return new NinjaPizzaProductPrototype(structuredClone(this.product));
     }
 
+    private mutable(): NinjaPizzaProduct {
+        if (Object.isFrozen(this.product)) {
+            throw new Error('Registry prototypes are read-only: call clone() before withX()');
+        }
+        return this.product;
+    }
+
     withId(id: string): this {
-        this.product.id = id;
-        this.product.code = `stub-${id}`;
+        const product = this.mutable();
+        product.id = id;
+        product.code = `stub-${id}`;
         return this;
     }
 
     /** Sets the title shown on the product card in every language. */
     withTitle(title: string): this {
-        this.product.name = title;
-        this.product.translates.forEach(t => {
+        const product = this.mutable();
+        product.name = title;
+        product.translates.forEach(t => {
             t.name = title;
             t.title = title;
         });
@@ -225,7 +244,7 @@ export class NinjaPizzaProductPrototype implements Prototype<NinjaPizzaProductPr
     }
 
     withPrice(price: number): this {
-        this.product.price = price;
+        this.mutable().price = price;
         return this;
     }
 

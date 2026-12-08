@@ -50,17 +50,15 @@ export abstract class MoviesApiClient {
     }
 
     /**
-     * Health check: the service is considered available when the authorization endpoint exists
-     * (any status except 404). Network errors mean "not available".
+     * Health check: the service is available when a protected route answers 401 to an anonymous
+     * request (route exists, auth middleware runs). Login is not used because the real service
+     * answers 404 to unknown credentials. Network errors mean "not available".
      */
     static async isServiceAvailable(baseUrl: string = getEnv(EnvironmentParameters.moviesApiBaseUrl)): Promise<boolean> {
         const context = await request.newContext({ extraHTTPHeaders: JSON_HEADERS });
         try {
-            const response = await context.post(`${baseUrl}/authorization`, {
-                params: { username: "health-check", password: "health-check" },
-                timeout: 5000,
-            });
-            return response.status() !== 404;
+            const response = await context.get(`${baseUrl}/genres/1`, { timeout: 5000 });
+            return response.status() === 401;
         } catch {
             return false;
         } finally {

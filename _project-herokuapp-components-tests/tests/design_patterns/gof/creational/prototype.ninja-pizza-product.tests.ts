@@ -22,13 +22,14 @@ test.describe.parallel("[Prototype] Ninja pizza product stubs", () => {
   test("Clone the prototype with a new title - only that product should appear", async ({ page, context }) => {
     //Arrange
     const stubbedPizza = NinjaPizzaProductPrototype.pizza.clone().withId("stub-1").withTitle("Stubbed Carbonara");
-    await intercept(context, NINJA_PIZZA_PRODUCTS_ROUTE, new FulfillJson(ninjaPizzaProductsResponse(stubbedPizza)));
+    const fulfill = await intercept(context, NINJA_PIZZA_PRODUCTS_ROUTE, new FulfillJson(ninjaPizzaProductsResponse(stubbedPizza)));
 
     //Act
     await page.goto(NINJA_PIZZA_URL);
 
     //Assert
     await expect(page.locator("a.product-card__title")).toHaveText(["Stubbed Carbonara"]);
+    await expect.poll(() => fulfill.handledCount).toBeGreaterThan(0);
   });
 
   test("Clones are independent - changing one copy never changes the prototype", async () => {
@@ -40,6 +41,18 @@ test.describe.parallel("[Prototype] Ninja pizza product stubs", () => {
 
     //Assert
     expect(changed).not.toEqual(original);
+    expect(changed.toJSON().translates.every((translation) => translation.title === "Changed")).toBe(true);
+    expect(original.toJSON().translates.some((translation) => translation.title === "Changed")).toBe(false);
     expect(NinjaPizzaProductPrototype.pizza.clone()).toEqual(original);
+  });
+
+  test("Registry prototype is read-only - withX() without clone() should throw", async () => {
+    //Arrange
+    const before = NinjaPizzaProductPrototype.pizza.toJSON();
+
+    //Act + Assert
+    expect(() => NinjaPizzaProductPrototype.pizza.withTitle("Hijacked")).toThrow("call clone() before withX()");
+    expect(() => NinjaPizzaProductPrototype.pizza.withPrice(1)).toThrow("read-only");
+    expect(NinjaPizzaProductPrototype.pizza.toJSON()).toEqual(before);
   });
 });

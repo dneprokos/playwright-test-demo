@@ -7,6 +7,9 @@ export default class LoginPage extends BasePage {
   passwordLocator: Locator;
   loginFormLocator: Locator;
   loginTextContentLocator: Locator;
+  credentialTipsLocator: Locator;
+  submitButtonLocator: Locator;
+  logoutButtonLocator: Locator;
 
   constructor(page: Page) {
     super(page);
@@ -15,13 +18,16 @@ export default class LoginPage extends BasePage {
     this.passwordLocator = this.page.locator("#password");
     this.loginFormLocator = this.page.locator("#login");
     this.loginTextContentLocator = this.page.locator("h4.subheader");
+    this.credentialTipsLocator = this.page.locator("h4.subheader > em");
+    this.submitButtonLocator = this.page.locator('button[type="submit"]');
+    this.logoutButtonLocator = this.page.getByRole("link", { name: "Logout" });
   }
 
   @step("Read credential tips from the form")
   async getUsernameAndPassword(): Promise<[string, string]> {
-    const [username, password] = await this.page
-      .locator("h4.subheader > em")
-      .allInnerTexts();
+    // allInnerTexts() does not wait, so wait for both tips to render first.
+    await expect(this.credentialTipsLocator).toHaveCount(2);
+    const [username, password] = await this.credentialTipsLocator.allInnerTexts();
     return [username, password];
   }
 
@@ -36,26 +42,27 @@ export default class LoginPage extends BasePage {
   @step("Login to application")
   async performLoginActions(username: string, password: string): Promise<void> {
     await this.fillUsernameAndPassword(username, password);
-    await this.page.click('button[type="submit"]');
+    await this.submitButtonLocator.click();
   }
 
   async getWelcomeMessage(): Promise<string> {
-    return (await this.page.textContent("h4.subheader")) as string;
+    return await this.loginTextContentLocator.innerText();
   }
 
   async isLogoutButtonDisplayed(): Promise<boolean> {
-    return await this.page.isVisible('a >> text="Logout"');
+    return await this.logoutButtonLocator.isVisible();
   }
 
   async clickLogoutButton(): Promise<void> {
-    await this.page.click('a >> text="Logout"');
+    await this.logoutButtonLocator.click();
   }
 
+  /** Web-first assertions: each one retries until the secure area renders or the timeout expires. */
   @step("Verify that user was logged in")
   async verifyThatUserWasLoggedIn(): Promise<void> {
-    expect(await this.getWelcomeMessage()).toBe(
+    await expect(this.loginTextContentLocator).toHaveText(
       "Welcome to the Secure Area. When you are done click logout below."
     );
-    expect(await this.isLogoutButtonDisplayed()).toBeTruthy();
+    await expect(this.logoutButtonLocator).toBeVisible();
   }
 }

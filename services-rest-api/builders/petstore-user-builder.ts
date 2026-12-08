@@ -1,10 +1,17 @@
+import { randomUUID } from "crypto";
 import { faker } from "@faker-js/faker";
 import { BaseBuilder } from "@framework/builders/base-builder";
 import { PetstoreUserModel } from "@api/models/petstore-models/petstore-user-model";
 
+/** `<prefix>_<uuid>`: unique across runs, workers and machines, so live tests never collide. */
+export function uniqueUsername(prefix = "pw_user"): string {
+    return `${prefix}_${randomUUID().replaceAll("-", "")}`;
+}
+
 /**
  * Builds payloads for Petstore `POST /user`.
- * Every call produces a unique, valid user (Faker defaults); tests override only what they assert on.
+ * Each builder generates plausible Faker defaults plus a guaranteed-unique username;
+ * tests override only what they assert on.
  */
 export class PetstoreUserBuilder extends BaseBuilder<PetstoreUserModel> {
     protected defaults(): PetstoreUserModel {
@@ -13,7 +20,7 @@ export class PetstoreUserBuilder extends BaseBuilder<PetstoreUserModel> {
 
         return {
             id: 0,
-            username: faker.internet.username({ firstName, lastName }),
+            username: uniqueUsername(),
             firstName,
             lastName,
             email: faker.internet.email({ firstName, lastName }),

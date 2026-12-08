@@ -1,8 +1,15 @@
 import { test, expect } from "../../../fixture-extention";
 import { ObjectPool, PoolFactory } from "@framework/pools/object-pool";
-import { createPagePool } from "@framework/pools/page-pool";
+import { createIsolatedTabPool, createPagePool } from "@framework/pools/page-pool";
 import PageData from "@framework/page-base/page-data";
 import PageDataConstants from "../../../pages/pages-constants";
+
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+    return { promise, resolve, reject };
+}
 
 /** Test helper: a factory that records what the pool does with its objects. */
 class TrackingFactory implements PoolFactory<{ id: number; dirty: boolean }> {
@@ -125,6 +132,135 @@ test.describe("[Object Pool] Behaviour of the pool itself", () => {
         expect(factory.log).toContain("destroy#1");
         await expect(pool.acquire()).rejects.toThrow("drained");
     });
+
+    test("Reset keeps its capacity slot until it finishes", async () => {
+        const reset = deferred<void>();
+        const factory = new TrackingFactory();
+        factory.reset = () => reset.promise;
+        const pool = new ObjectPool(factory, 1);
+        const first = await pool.acquire();
+        const release = pool.release(first);
+        const next = pool.acquire();
+        expect(pool.stats()).toMatchObject({ created: 1, waiting: 1 });
+        reset.resolve();
+        await release;
+        expect(await next).toBe(first);
+        await pool.release(first);
+        await pool.drain();
+    });
+
+    test("Failed creation frees capacity for an already queued borrower", async () => {
+        const creation = deferred<{ id: number }>();
+        let attempts = 0;
+        const pool = new ObjectPool({ create: () => ++attempts === 1 ? creation.promise : Promise.resolve({ id: 2 }) }, 1);
+        const first = expect(pool.acquire()).rejects.toThrow("create failed");
+        const second = pool.acquire();
+        creation.reject(new Error("create failed"));
+        await first;
+        const item = await second;
+        expect(item).toEqual({ id: 2 });
+        await pool.release(item);
+        await pool.drain();
+    });
+
+    test("Failed replacement rejects its borrower instead of waiting forever", async () => {
+        const factory = new TrackingFactory();
+        const pool = new ObjectPool(factory, 1);
+        const item = await pool.acquire();
+        const waiting = expect(pool.acquire()).rejects.toThrow("replacement failed");
+        factory.failNextReset = true;
+        factory.create = async () => { throw new Error("replacement failed"); };
+        await pool.release(item);
+        await waiting;
+        await pool.drain();
+    });
+
+    test("drain() rejects queued borrowers and waits for borrowed objects to come back", async () => {
+        const factory = new TrackingFactory();
+        const pool = new ObjectPool(factory, 1);
+        const item = await pool.acquire();
+        const waiting = expect(pool.acquire()).rejects.toThrow("drained");
+        let drained = false;
+        const draining = pool.drain().then(() => { drained = true; });
+        await waiting;
+        await Promise.resolve();
+        expect(drained, "drain() must not resolve while an object is borrowed").toBe(false);
+        await pool.release(item);
+        await draining;
+        expect(factory.log).toEqual(["create#1", "destroy#1"]);
+        expect(pool.stats()).toMatchObject({ waiting: 0, inUse: 0, idle: 0 });
+    });
+
+    test("Creation finishing after drain destroys the object instead of lending it", async () => {
+        const creation = deferred<{ id: number }>();
+        const destroyed: number[] = [];
+        const pool = new ObjectPool({
+            create: () => creation.promise,
+            destroy: async (item) => { destroyed.push(item.id); },
+        }, 1);
+        const pending = expect(pool.acquire()).rejects.toThrow("drained");
+        const draining = pool.drain();
+        creation.resolve({ id: 1 });
+        await pending;
+        await draining;
+        expect(destroyed).toEqual([1]);
+        expect(pool.stats()).toMatchObject({ inUse: 0, idle: 0 });
+    });
+
+    test("created counts successful creations even after a broken object is replaced", async () => {
+        const factory = new TrackingFactory();
+        const pool = new ObjectPool(factory, 1);
+        const first = await pool.acquire();
+        factory.failNextReset = true;
+        await pool.release(first);
+        const second = await pool.acquire();
+        expect(pool.stats().created).toBe(2);
+        await pool.release(second);
+        await pool.drain();
+    });
+
+    test("drain() reports destruction failures after trying every idle object", async () => {
+        const destroyed: object[] = [];
+        const pool = new ObjectPool({
+            create: async () => ({}),
+            destroy: async (item) => { destroyed.push(item); throw new Error("destroy failed"); },
+        }, 2);
+        const items = await Promise.all([pool.acquire(), pool.acquire()]);
+        await Promise.all(items.map((item) => pool.release(item)));
+        await expect(pool.drain()).rejects.toThrow("destruction failed");
+        expect(destroyed).toHaveLength(2);
+    });
+});
+
+test.describe("[Object Pool] Tab isolation", () => {
+    const COOKIE = { name: "session", value: "user-a", url: "https://pool.test" };
+
+    test("Shared-context tabs see each other's cookies", async ({ context }) => {
+        const pool = createPagePool(context, 2);
+        const [a, b] = await Promise.all([pool.acquire(), pool.acquire()]);
+        await a.context().addCookies([COOKIE]);
+        expect(await b.context().cookies(COOKIE.url)).toHaveLength(1);
+        await Promise.all([pool.release(a), pool.release(b)]);
+        await pool.drain();
+    });
+
+    test("Isolated tabs never share state, and reset wipes it for the next borrower", async ({ browser }) => {
+        const pool = createIsolatedTabPool(browser, 2);
+        const [a, b] = await Promise.all([pool.acquire(), pool.acquire()]);
+        await a.context.addCookies([COOKIE]);
+        expect(await b.context.cookies(COOKIE.url), "concurrent borrowers are isolated").toEqual([]);
+        await pool.release(b);
+        await pool.release(a);
+
+        const reused = await pool.acquire();
+        const again = await pool.acquire();
+        expect(new Set([reused, again])).toEqual(new Set([a, b]));
+        expect(await a.context.storageState()).toMatchObject({ cookies: [], origins: [] });
+        expect(a.context.pages()).toEqual([a.page]);
+        await Promise.all([pool.release(reused), pool.release(again)]);
+        await pool.drain();
+        expect(browser.contexts()).not.toContain(a.context);
+    });
 });
 
 test.describe("[Object Pool] Smoke check of example pages through a pool of tabs", () => {
@@ -142,7 +278,7 @@ test.describe("[Object Pool] Smoke check of example pages through a pool of tabs
         const pagePool = createPagePool(context, POOL_SIZE);
 
         //Act: start every check at once; the pool lets only POOL_SIZE run at a time
-        const results = await Promise.all(
+        const settled = await Promise.allSettled(
             examplePages.map((pageData) =>
                 pagePool.use(async (tab) => {
                     const response = await tab.goto(pageData.getUrlPath(), { waitUntil: "domcontentloaded" });
@@ -154,6 +290,9 @@ test.describe("[Object Pool] Smoke check of example pages through a pool of tabs
         await pagePool.drain();
 
         //Assert
+        const errors = settled.filter((result) => result.status === "rejected");
+        expect(errors, "navigation errors (all borrowers finish before drain)").toEqual([]);
+        const results = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         const failed = results.filter((result) => result.status < 200 || result.status >= 400);
         expect(failed, "pages that did not open").toEqual([]);
         expect(results).toHaveLength(examplePages.length);
