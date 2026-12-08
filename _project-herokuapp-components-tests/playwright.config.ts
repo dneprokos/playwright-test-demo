@@ -5,6 +5,16 @@ import type { MoviesBackend } from "@api/clients/movies-api/movies-api-factory";
 const EXTERNAL_SITES_TESTS = [
   /get-countries-api\.tests\.ts$/,
   /ninja-pizza-intercept\.tests\.ts$/,
+  // design-pattern copies of the ninja-pizza tests
+  /prototype\.ninja-pizza-product\.tests\.ts$/,
+  /command\.route-actions\.tests\.ts$/,
+];
+
+// Movies API tests that the stub-backend project runs (the original + its design-pattern copies)
+const MOVIES_API_TESTS = [
+  /genres-api-tests\.ts$/,
+  /factory-method\.movies-api-role-clients\.tests\.ts$/,
+  /abstract-factory\.movies-api-backends\.tests\.ts$/,
 ];
 
 const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
@@ -111,7 +121,7 @@ const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
       // Movies API framework check: same tests, but the Abstract Factory binds all role
       // clients to an in-process stub, so they run in CI without the real service.
       name: "Movies API - stub backend",
-      testMatch: /genres-api-tests\.ts$/,
+      testMatch: MOVIES_API_TESTS,
       use: {
         moviesBackend: "stub",
       },

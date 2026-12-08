@@ -3,7 +3,7 @@ import { Config } from './config';
 
 const config: PlaywrightTestConfig = {
     timeout: Config.MAX_TEST_RUNTIME,
-    testMatch: 'tests/*tests.ts',
+    testMatch: 'tests/**/*tests.ts',
     retries: Config.RETRY_FAILED,
     workers: Config.WORKERS,
     reporter: [
