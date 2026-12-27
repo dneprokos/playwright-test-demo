@@ -29,6 +29,28 @@ module.exports = [
     },
   },
   {
+    // Chameleon DSL: only the engines and the fixture may know an automation tool.
+    files: [
+      "framework/chameleon/**/*.ts",
+      "**/pages-chameleon/**/*.ts",
+      "**/tests/chameleon/scenarios/**/*.ts",
+    ],
+    ignores: ["framework/chameleon/engines/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@playwright/*", "playwright", "playwright-core", "selenium-webdriver", "selenium-webdriver/*"],
+              message: "Keep Chameleon code tool-agnostic: use an engine in framework/chameleon/engines.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["tests/**/*.ts"],
     ...playwright.configs["flat/recommended"],
   },

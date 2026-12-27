@@ -125,6 +125,7 @@ Not every "pattern" comes from the same source. Each pattern below is tagged wit
 | 24 | Strategy (login methods) | GoF — Behavioral | GoF (1994) |
 | 25 | Composite (`verifyLoaded()`) | GoF — Structural | GoF (1994) |
 | 26 | Object Pool (tab pool) | POSA3 — Creational, outside GoF | Kircher & Jain, *POSA3: Patterns for Resource Management* (2004) |
+| 27 | Chameleon DSL (Adapter + Facade + internal DSL) | GoF — Structural + Idiom | GoF (1994); Fowler, *Domain-Specific Languages* (2010) |
 
 ---
 
@@ -589,11 +590,51 @@ Used in `tests/table-page-tests.ts` (`beforeEach`), `tests/home-page.tests.ts`, 
 - **Test-account pool** (the classic test-automation use): this would let parallel tests that change user state each borrow their own account. Across workers it needs coordination between processes (a lock file or a lease service), because each worker has its own memory. A simpler option that needs no coordination is one account per worker, using `testInfo.parallelIndex`.
 - Tabs from `createPagePool` share cookies and storage through the context, so that pool suits read-only checks. Use `createIsolatedTabPool` for tests that sign in as different users.
 
+## 27. Chameleon DSL (tool-agnostic tests)
+
+**Category:** a combination of GoF Structural patterns and idioms. **Intent:** scenarios depend on an abstraction, so the automation tool can be replaced without editing them: *change the engine, not the tests*.
+
+```
+scenario -> I (Actor) -> page definitions (data)
+                      -> BrowserEngine -> PlaywrightEngine | SeleniumEngine
+```
+
+| Pattern | Where |
+|---|---|
+| Adapter (GoF) | `framework/chameleon/browser-engine.ts` is the target interface; `engines/playwright-engine.ts` and `engines/selenium-engine.ts` adapt the tools to it |
+| Facade (GoF) | `framework/chameleon/actor.ts`, `Actor`: the only object a scenario uses |
+| Internal DSL / Fluent Interface | `I.on(LoginPage).within("form").perform({ submit: "click" })` |
+| Dependency Inversion | the core imports no automation tool (ESLint `no-restricted-imports`), and the report step function is injected |
+| Page Object as data | `definePage()`: fragments and selectors only, no class or methods |
+| Generated methods | `generated-methods.ts`: template literal types for the compiler, a method map behind a `Proxy` at runtime |
+
+**Two API styles, one implementation.** `I.onLoginPagePerformOnForm({...})` is an alias of the fluent call. Prefer the fluent form: "go to definition" works on the page and fragment, and names stay short. The generated form reads as one sentence and is easy to search for.
+
+**An adapter must match behaviour, not only method names.** Playwright waits and rejects ambiguous locators; Selenium does neither. `SeleniumEngine` therefore polls until the element is ready, retries after stale or intercepted elements, and requires a single match. Text is compared as rendered text on both engines.
+
+**Engine selection:** the `engine` fixture option, set per Playwright project like `moviesBackend` (section 20). The project "Chameleon - Selenium engine" runs the same files as the browser projects.
+
+| Advantages | Costs |
+|---|---|
+| Scenarios survive a tool change | A framework on top of a framework to maintain |
+| One uniform, typed vocabulary; unknown names do not compile | Only features common to all tools: no `getByRole`, network interception, frames or multiple tabs |
+| A page is data, so a small contract is enough to write tests (also for AI agents) | Failure snippets point into `actor.ts`; the test line is further down the stack |
+| The DSL can be tested with a fake engine and no browser | Each tool needs its waiting semantics rebuilt and verified |
+
+**Use it when** a tool migration is realistic or several tools must share scenarios. **Otherwise** use the regular page objects (section 1): for a project that stays on Playwright, they are simpler and keep all of its features.
+
+**Limits:**
+- Playwright Test remains the runner, fixture container and reporter. Only the browser engine is swapped.
+- With Selenium, Playwright still opens its own blank page, because fixture dependencies are resolved before the engine is chosen.
+- DSL step titles omit typed values, but Playwright adds a nested `Fill "<value>"` step to its reports, as it does for every page object here. Do not use real secrets in tests whose reports are shared.
+
+---
+
 ## Distribution by category
 
 | Category | Patterns |
 |---|---|
-| GoF | Builder, Factory Method, Abstract Factory, Singleton/Multiton, Prototype (Creational); Facade, Composite, Adapter-like wrapper (Structural; `@step` is inspired by Decorator); Command, Strategy (Behavioral) |
+| GoF | Builder, Factory Method, Abstract Factory, Singleton/Multiton, Prototype (Creational); Facade, Composite, Adapter (Structural; `@step` is inspired by Decorator); Command, Strategy (Behavioral) |
 | POSA3 | Object Pool / Pooling |
 | PoEAA | Layer Supertype, DTO, Registry, Gateway (API objects, SQL wrapper), Value Object |
 | DDD | Value Object |
@@ -604,7 +645,7 @@ Used in `tests/table-page-tests.ts` (`beforeEach`), `tests/home-page.tests.ts`, 
 
 **Takeaway:** the codebase is mainly built on **test-automation patterns** (POM + fragments) and **Playwright fixtures** for wiring. GoF patterns are used where they solve a concrete problem, and all three families are represented:
 - Creational: Builder, Factory Method, Abstract Factory, Singleton, Prototype, Object Pool
-- Structural: Facade, Composite; `@step` demonstrates related behavior wrapping
+- Structural: Facade, Composite, Adapter; `@step` demonstrates related behavior wrapping
 - Behavioral: Command, Strategy
 
 Patterns from the GoF catalog and the *Design Patterns in Test Automation* talk that were considered and **deliberately not added**, because Playwright already covers them:
@@ -643,6 +684,7 @@ File names follow `<pattern>.<subject>.tests.ts`, and every `describe` title sta
 | Command | GoF Behavioral | `_project-herokuapp-components-tests/tests/design_patterns/gof/behavioral/command.route-actions.tests.ts` | `tests/request_intercept/ninja-pizza-intercept.tests.ts` |
 | Strategy | GoF Behavioral | `_project-test-automation-site-tests/tests/design_patterns/gof/behavioral/strategy.login-methods.tests.ts` | `tests/home-page.tests.ts` |
 | Object Pool | POSA3 | `_project-herokuapp-components-tests/tests/design_patterns/posa/object-pool.browser-tabs.tests.ts` | new (section 26) |
+| Chameleon DSL (Adapter, Facade) | GoF Structural + Idiom | `_project-herokuapp-components-tests/tests/chameleon/` (own folder: `scenarios/` and `dsl/`) | new (section 27) |
 
 Configuration notes:
 - The test-automation-site and REST API configs use `testMatch: 'tests/**/*tests.ts'`, so subfolders are picked up. (It was `tests/*tests.ts`; there were no subfolders before.)
