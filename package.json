@@ -6,6 +6,8 @@
   "scripts": {
     "hero:test": "npx playwright test --config=_project-herokuapp-components-tests/playwright.config.ts",
     "hero:test:ui": "npx playwright test --ui --config=_project-herokuapp-components-tests/playwright.config.ts",
+    "hero:test:chameleon": "npx playwright test tests/chameleon --config=_project-herokuapp-components-tests/playwright.config.ts --project=\"Chromium build-in tests\"",
+    "hero:test:chameleon:selenium": "npx playwright test --config=_project-herokuapp-components-tests/playwright.config.ts --project=\"Chameleon - Selenium engine\"",
     "build": "tsc -b",
     "lint": "eslint .",
     "update": "npm install @playwright/test@latest",
@@ -37,6 +39,7 @@
     "@faker-js/faker": "^10.5.0",
     "@playwright/test": "^1.65.0",
     "@types/mssql": "^12.3.0",
+    "@types/selenium-webdriver": "~4.35.0",
     "@typescript-eslint/eslint-plugin": "^8.65.0",
     "@typescript-eslint/parser": "^8.65.0",
     "allure-playwright": "^2.15.1",
@@ -44,6 +47,7 @@
     "eslint": "^10.8.0",
     "eslint-plugin-playwright": "^2.11.0",
     "mssql": "^12.7.0",
+    "selenium-webdriver": "~4.35.0",
     "typescript": "^5.9.3"
   },
   "dependencies": {

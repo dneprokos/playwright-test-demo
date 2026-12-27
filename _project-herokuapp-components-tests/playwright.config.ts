@@ -1,6 +1,7 @@
 import { type PlaywrightTestConfig } from "@playwright/test";
 import { Config } from "./config";
 import type { MoviesBackend } from "@api/clients/movies-api/movies-api-factory";
+import type { EngineName } from "./chameleon-fixture";
 
 const EXTERNAL_SITES_TESTS = [
   /get-countries-api\.tests\.ts$/,
@@ -18,7 +19,10 @@ const MOVIES_API_TESTS = [
   /abstract-factory\.movies-api-backends\.tests\.ts$/,
 ];
 
-const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
+// Tool-agnostic scenarios: browser projects run them on Playwright, the Selenium project on Selenium
+const CHAMELEON_SCENARIOS = [/chameleon[\\/]scenarios[\\/].*\.tests\.ts$/];
+
+const config: PlaywrightTestConfig<{ engine: EngineName }, { moviesBackend: MoviesBackend }> = {
   //Will be a filter for tests
   testMatch: ["tests/**/*.ts"],
   //Maximum time for a test to run
@@ -127,6 +131,18 @@ const config: PlaywrightTestConfig<object, { moviesBackend: MoviesBackend }> = {
       testMatch: MOVIES_API_TESTS,
       use: {
         moviesBackend: "stub",
+      },
+    },
+    {
+      // The same Chameleon scenario files, driven by Selenium. Needs an installed Chrome.
+      // Not part of CI.
+      name: "Chameleon - Selenium engine",
+      testMatch: CHAMELEON_SCENARIOS,
+      use: {
+        engine: "selenium",
+        // Would capture the unused Playwright page; the fixture attaches Selenium's own screenshot.
+        screenshot: "off",
+        video: "off",
       },
     },
   ],

@@ -13,6 +13,68 @@
 - \_project-test-automation-site-tests - Specific component practice tests project based on "https://qa-automation-test-site.firebaseapp.com/"
 - \_project-herokuapp-components-tests - Very complex component practice tests project based on "https://the-internet.herokuapp.com/"
 
+## Chameleon: tool-agnostic tests
+
+*Change the engine, not the tests.* An example of a test DSL that does not depend on the automation tool: the same scenario files run on Playwright or on Selenium. It lives next to the regular page objects in the Herokuapp project and does not replace them.
+
+```ts
+import { test } from "@herokuapp/chameleon-fixture";
+import { LoginPage, SecureAreaPage } from "@herokuapp/pages-chameleon/pages";
+import { urls } from "@herokuapp/pages-chameleon/urls";
+
+test("Login", async ({ I }) => {
+  await I.openPage(urls.login());
+
+  // Fluent API
+  await I.on(LoginPage)
+    .within("form")
+    .perform({ username: { fill: "tomsmith" }, password: { fill: "SuperSecretPassword!" }, submit: "click" });
+  await I.on(SecureAreaPage).within("content").waitVisibility({ logout: true });
+
+  // Generated methods: the same operations under one name
+  await I.onSecureAreaPageWaitContentForContent({ subheader: { text: "Welcome to the Secure Area" } });
+});
+```
+
+| Layer | Location |
+|---|---|
+| DSL core (no automation tool imports, enforced by ESLint) | `framework/chameleon/` |
+| Playwright and Selenium engines | `framework/chameleon/engines/` |
+| Pages described as data, URLs | `_project-herokuapp-components-tests/pages-chameleon/` |
+| Fixture that picks the engine and supplies `I` | `_project-herokuapp-components-tests/chameleon-fixture.ts` |
+| Scenarios and DSL checks | `_project-herokuapp-components-tests/tests/chameleon/` |
+
+### Run it
+
+From the root folder:
+
+- Playwright engine: `npm run hero:test:chameleon`
+- Selenium engine: `npm run hero:test:chameleon:selenium`
+
+The Selenium engine needs Google Chrome installed. Selenium Manager downloads a matching chromedriver on the first run. This project is not part of CI.
+
+### Add a page and a test
+
+1. Describe the page in `pages-chameleon/pages.ts`. Every fragment needs a `root`, and each selector is CSS and must match one element:
+
+   ```ts
+   export const ForgotPasswordPage = definePage("ForgotPassword", {
+     form: { root: "#forgot_password", email: "#email", submit: "#form_submit" },
+   });
+   ```
+
+2. Add it to `chameleonPages` in the same file to get the generated `I.onForgotPasswordPage...` methods.
+3. Add its address to `pages-chameleon/urls.ts`.
+4. Write the scenario in `tests/chameleon/scenarios/`. Both engines pick it up.
+
+| Operation | Accepts |
+|---|---|
+| `perform` | `"click"`, `"check"`, `"uncheck"`, `{ fill: "text" }`, `{ select: "Option label" }`, run in the written order |
+| `waitVisibility` | `true` (visible), `false` (hidden or not in the DOM) |
+| `waitContent` | `{ text }` (contains), `{ value }`, `{ checked }` |
+
+Design, trade-offs and when not to use it: [docs/design-patterns.md, section 27](docs/design-patterns.md#27-chameleon-dsl-tool-agnostic-tests).
+
 ## Prerequisite
 
 1. Node should be installed: https://nodejs.org/en/download
